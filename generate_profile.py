@@ -9,6 +9,7 @@ Fonts are subset from assets/fonts and embedded, because GitHub serves README SV
 which can't load web fonts.  Run:  pip install fonttools brotli && python generate_profile.py
 """
 import base64
+import math
 import io
 import os
 
@@ -183,25 +184,37 @@ def header(theme):
 '''
 
 
-# ---- avatar: the portrait alone on Pixi's screen, for the GitHub profile photo -----------
+# ---- avatar: the portrait on Pixi's screen, laid out for GitHub's circular crop ------------
 def avatar():
     t = THEMES["dark"]
     S, PS = 460, 9
-    o = (S - PN * PS) / 2
+    c = S / 2
+    R = c - 14                              # dots stay inside the crop, with a margin
+    ox, oy = (S - PN * PS) / 2, (S - PN * PS) / 2 + 14   # nudge down: head sits nearer the centre
     dots = []
     for j in range(PN):
         for i in range(PN):
+            x, y = ox + i * PS + PS / 2, oy + j * PS + PS / 2
+            d = ((x - c) ** 2 + (y - c) ** 2) ** 0.5
+            if d > R:
+                continue
+            edge = min(1.0, (R - d) / 34)   # soft fade over the last ~4 dots
             v = int(ME[j * PN + i])
-            x, y = o + i * PS + PS / 2, o + j * PS + PS / 2
             if v:
                 r = min(PS * 0.62, (0.45 + 1.45 * v / 9) * PS / 4)
-                dots.append(f'<circle cx="{x:g}" cy="{y:g}" r="{r:.2f}" fill="{t["scr"]}"/>')
+                dots.append(f'<circle cx="{x:g}" cy="{y:g}" r="{r:.2f}" fill="{t["scr"]}" opacity="{0.35 + 0.65 * edge:.2f}"/>')
             else:
-                dots.append(f'<circle cx="{x:g}" cy="{y:g}" r="{0.45 * PS / 4:.2f}" fill="{t["scr"]}" opacity=".12"/>')
-    k = S / 2 + 150                                    # inside GitHub's circular crop
-    sig = f'<circle cx="{k:g}" cy="{k:g}" r="6" fill="{t["accent"]}"/>'
+                dots.append(f'<circle cx="{x:g}" cy="{y:g}" r="{0.45 * PS / 4:.2f}" fill="{t["scr"]}" opacity="{0.12 * edge:.3f}"/>')
+    # one faint ring of dots on the rim, and the red signature dot on it at 4:30
+    ring = []
+    n = 96
+    for k in range(n):
+        a = 6.28318 * k / n
+        ring.append(f'<circle cx="{c + R * math.cos(a):.1f}" cy="{c + R * math.sin(a):.1f}" r="1" fill="{t["scr"]}" opacity=".18"/>')
+    k = R * 0.7071
+    sig = f'<circle cx="{c + k:.1f}" cy="{c + k:.1f}" r="7" fill="{t["accent"]}"/>'
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{S}" height="{S}" viewBox="0 0 {S} {S}">'
-            f'<rect width="{S}" height="{S}" fill="{t["screen"]}"/>{"".join(dots)}{sig}</svg>\n')
+            f'<rect width="{S}" height="{S}" fill="{t["screen"]}"/>{"".join(ring)}{"".join(dots)}{sig}</svg>\n')
 
 
 # ---- sign-off --------------------------------------------------------------------------
